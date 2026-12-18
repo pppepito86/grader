@@ -525,7 +525,7 @@ public class TaskDetails {
 				TestCase sample = samples.get(i);
 				String input = new String(Files.readAllBytes(taskPath.resolve(sample.getInput())), StandardCharsets.UTF_8);
 				if (!StatementParser.normalize(input).equals(examples.get(i).input)) addLatexError("sample_property");
-				if (sample.getOutput() == null) continue;
+				if (checker != null || sample.getOutput() == null) continue;
 				String output = new String(Files.readAllBytes(taskPath.resolve(sample.getOutput())), StandardCharsets.UTF_8);
 				if (examples.get(i).output == null || !StatementParser.normalize(output).equals(examples.get(i).output)) addLatexError("sample_property");
 			}

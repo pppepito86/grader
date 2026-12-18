@@ -1,6 +1,7 @@
 package org.pesho.grader.task.parser;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -114,8 +115,12 @@ public class StatementParser {
 	}
 
 	/**
-	 * Rows of the examples tables, in their order - the tables whose header row has an input column, optionally an
+	 * Examples of the examples tables, in their order - the tables whose header row has an input column, optionally an
 	 * output column and no points column (that is the subtasks table), as normalized plain text. null when there is no such table.
+	 * A header row can have several input and output columns (Вход 1, Изход 1, Вход 2, Изход 2 or Вход, Изход, Вход, Изход):
+	 * an input column is paired with the output column with the same number, otherwise with the output column in the same position,
+	 * and the examples of a row are in the order of their input columns.
+	 * A later row with the same input and output names up to their numbers (Вход 3, Изход 3) is a new header row. Empty examples are skipped.
 	 */
 	public static List<Example> findExamples (String text) {
 		List<List<List<String>>> tables = findTables(text, header -> findColumn(header, INPUT_COLUMN) != -1 && findColumn(header, POINTS_COLUMN) == -1);
@@ -123,12 +128,40 @@ public class StatementParser {
 
 		List<Example> examples = new ArrayList<>();
 		for (List<List<String>> rows : tables) {
-			List<String> header = cleanRow(rows.get(0));
-			int inputColumn = findColumn(header, INPUT_COLUMN);
-			int outputColumn = findColumn(header, OUTPUT_COLUMN);
-			for (List<String> row : rows.subList(1, rows.size())) {
-				if (cleanRow(row).stream().allMatch(String::isEmpty)) continue;
-				examples.add(new Example(toPlainText(cell(row, inputColumn)), outputColumn == -1 ? null : toPlainText(cell(row, outputColumn))));
+			List<String> header = new ArrayList<>();
+			List<Integer> inputColumns = new ArrayList<>(), outputColumns = new ArrayList<>();
+			for (int r = 0; r < rows.size(); r++) {
+				List<String> cells = cleanRow(rows.get(r));
+				boolean isHeader = r == 0 || inputColumns.stream().anyMatch(c -> !cell(cells, c).isEmpty());
+				List<Integer> columns = new ArrayList<>(inputColumns);
+				columns.addAll(outputColumns);
+				for (int c : columns) {
+					if (r > 0 && c != -1 && !cell(cells, c).isEmpty() && !cell(cells, c).replaceAll("\\d", "").equals(cell(header, c).replaceAll("\\d", ""))) isHeader = false;
+				}
+				if (isHeader) {
+					header = cells;
+					inputColumns = new ArrayList<>();
+					outputColumns = new ArrayList<>();
+					List<Integer> outputs = new ArrayList<>();
+					for (int c = 0; c < cells.size(); c++) {
+						String name = cells.get(c).toLowerCase();
+						if (Arrays.stream(INPUT_COLUMN).anyMatch(name::contains)) inputColumns.add(c);
+						else if (Arrays.stream(OUTPUT_COLUMN).anyMatch(name::contains)) outputs.add(c);
+					}
+					for (int k = 0; k < inputColumns.size(); k++) {
+						Double number = parseNumber(cells.get(inputColumns.get(k)));
+						int output = k < outputs.size() ? outputs.get(k) : -1;
+						for (int c : outputs) if (number != null && number.equals(parseNumber(cells.get(c)))) output = c;
+						outputColumns.add(output);
+					}
+					continue;
+				}
+				for (int k = 0; k < inputColumns.size(); k++) {
+					String input = toPlainText(cell(rows.get(r), inputColumns.get(k)));
+					String output = outputColumns.get(k) == -1 ? null : toPlainText(cell(rows.get(r), outputColumns.get(k)));
+					if (input.isEmpty() && (output == null || output.isEmpty())) continue;
+					examples.add(new Example(input, output));
+				}
 			}
 		}
 		return examples;

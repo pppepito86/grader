@@ -39,7 +39,7 @@ public class TaskDetailsStatementTest {
 		"$4$ & $20$ & e & ",
 		"$5$ & $20$ & f & $0-3;4$"};
 
-	/** whether the next task has a checker and no solution files */
+	/** whether the next task has a checker, it then has only the solution files given (not null) to errors */
 	private boolean checker = false;
 
 	/**
@@ -56,7 +56,7 @@ public class TaskDetailsStatementTest {
 			String input = 2*i-2 < files.length ? files[2*i-2] : "1\n";
 			String solution = 2*i-1 < files.length ? files[2*i-1] : "1\n";
 			Files.write(task.resolve(String.format("tests/test.%02d.in", i)), input.getBytes(StandardCharsets.UTF_8));
-			if (!checker) Files.write(task.resolve(String.format("tests/test.%02d.sol", i)), solution.getBytes(StandardCharsets.UTF_8));
+			if (!checker || (2*i-1 < files.length && solution != null)) Files.write(task.resolve(String.format("tests/test.%02d.sol", i)), solution.getBytes(StandardCharsets.UTF_8));
 		}
 		String tex = "\\documentclass{article}\n\\begin{document}\n" + statement + "\n\\end{document}\n";
 		Files.write(task.resolve("statement.tex"), tex.getBytes(StandardCharsets.UTF_8));
@@ -308,6 +308,25 @@ public class TaskDetailsStatementTest {
 		assertEquals(set("dependencies_property", "sample_property"), errors(TRIP_PROPERTIES, 9, TRIP, TRIP_SAMPLES));
 		String fixed = TRIP.replace("$0-5$", "$0-6$").replace("{6 6\\\\", "{6 7\\\\");
 		assertEquals(set(), errors(TRIP_PROPERTIES, 9, fixed, TRIP_SAMPLES));
+	}
+
+	@Test
+	public void buttonExamplesSideBySide() throws Exception {
+		String properties = PROPERTIES + "groups=1-3,4\nweights=0,100\n";
+		String[] samples = StatementParserTest.BUTTON_SAMPLES;
+		assertEquals(set(), errors(properties, 4, problem(StatementParserTest.BUTTON_EXAMPLES), samples));
+		assertEquals(set(), errors(properties, 4, problem(StatementParserTest.BUTTON_EXAMPLES.replaceAll("(Вход|Изход) \\d", "$1")), samples));
+		String[] different = samples.clone();
+		different[5] = "4\n";
+		assertEquals(set("sample_property"), errors(properties, 4, problem(StatementParserTest.BUTTON_EXAMPLES), different));
+	}
+
+	@Test
+	public void exampleOutputsAreNotCheckedWithChecker() throws Exception {
+		checker = true;
+		String statement = problem(examplesTable(true, "1 2", "another correct answer"));
+		assertEquals(set(), errors(PROPERTIES + "sample=1\n", 3, statement, "1 2\n", "3\n"));
+		assertEquals(set("sample_property"), errors(PROPERTIES + "sample=1\n", 3, statement, "1 3\n", "3\n"));
 	}
 
 	@Test

@@ -72,6 +72,33 @@ public class StatementParserTest {
 	public static final String PEAKS_SAMPLE_INPUT = "7 8\n4 2 3 1 5 6 7\n3 1 2 4\n1 2 1 3\n4 4 1 7\n6 10 1 7\n6 20 6 6\n6 30 5 5\n7 40 1 6\n7 50 7 7\n";
 	public static final String PEAKS_SAMPLE_OUTPUT = "7\n-1\n4\n10\n30\n-1\n-1\n-1\n";
 
+	public static final String BUTTON_EXAMPLES = String.join("\n",
+		"\\subsection{Примери}",
+		"\\begin{table}[H]",
+		"\t\\begin{tblr}{|l|l||l|l||l|l|}",
+		"\t\t\\hline",
+		"\t\t\\textbf{Вход 1} & \\textbf{Изход 1} & \\textbf{Вход 2} & \\textbf{Изход 2} & \\textbf{Вход 3} & \\textbf{Изход 3}\\\\",
+		"\t\t\\hline",
+		"\t\t\\texttt{\\makecell[lt]{7 \\\\",
+		"\t\t2 7 1 3 7 4 6}}",
+		"\t\t&",
+		"\t\t\\texttt{\\makecell[lt]{2}}",
+		"\t\t&",
+		"\t\t\\texttt{\\makecell[lt]{5 \\\\",
+		"\t\t9 2 4 6 8}}",
+		"\t\t&",
+		"\t\t\\texttt{\\makecell[lt]{4}}",
+		"\t\t&",
+		"\t\t\\texttt{\\makecell[lt]{7 \\\\",
+		"\t\t0 1 0 0 0 1 0}}",
+		"\t\t&",
+		"\t\t\\texttt{\\makecell[lt]{3}} \\\\",
+		"\t\t\\hline",
+		"\t\\end{tblr}",
+		"\\end{table}");
+
+	public static final String[] BUTTON_SAMPLES = {"7\n2 7 1 3 7 4 6\n", "2\n", "5\n9 2 4 6 8\n", "4\n", "7\n0 1 0 0 0 1 0\n", "3\n"};
+
 	static final String EXAMPLE_TABLE = String.join("\n",
 		"\\begin{tblr}{|l|l|X[j]|}",
 		"\\hline",
@@ -233,6 +260,62 @@ public class StatementParserTest {
 		assertEquals(1, examples.size());
 		assertEquals("1 2", examples.get(0).input);
 		assertNull(examples.get(0).output);
+	}
+
+	private static void assertExamples (List<StatementParser.Example> examples, String... expected) {
+		assertEquals(expected.length / 2, examples.size());
+		for (int i = 0; i < examples.size(); i++) {
+			assertEquals(StatementParser.normalize(expected[2*i]), examples.get(i).input);
+			assertEquals(expected[2*i+1] == null ? null : StatementParser.normalize(expected[2*i+1]), examples.get(i).output);
+		}
+	}
+
+	@Test
+	public void numberedExamplesSideBySide() {
+		assertExamples(StatementParser.findExamples(PEAKS_TABLE + "\n" + BUTTON_EXAMPLES), BUTTON_SAMPLES);
+	}
+
+	@Test
+	public void examplesSideBySideWithoutNumbers() {
+		String table = BUTTON_EXAMPLES.replaceAll("(Вход|Изход) \\d", "$1");
+		assertExamples(StatementParser.findExamples(table), BUTTON_SAMPLES);
+	}
+
+	@Test
+	public void numberedExamplesArePairedByNumber() {
+		String table = "\\begin{tabular}{|l|l|l|l|}\n\\textbf{Вход 1} & \\textbf{Вход 2} & \\textbf{Изход 1} & \\textbf{Изход 2} \\\\\n\\texttt{1 2} & \\texttt{5 5} & \\texttt{3} & \\texttt{10} \\\\\n\\end{tabular}";
+		assertExamples(StatementParser.findExamples(table), "1 2", "3", "5 5", "10");
+	}
+
+	@Test
+	public void examplesWithRepeatedHeaderRows() {
+		String table = String.join("\n",
+			"\\begin{tblr}{|l|l|X[j]|}",
+			"\\hline",
+			"\\textbf{Вход 1} & \\textbf{Изход 1} & \\textbf{Обяснение на примера} \\\\",
+			"\\hline",
+			"\\texttt{\\makecell[lt]{2 \\\\ 1 2}} & \\texttt{3} & Първо. \\\\",
+			"\\hline",
+			"\\textbf{Вход 2} & \\textbf{Изход 2} & \\\\",
+			"\\hline",
+			"\\texttt{\\makecell[lt]{1 \\\\ 5}} & \\texttt{5} & Второ. \\\\",
+			"\\hline",
+			"\\end{tblr}");
+		assertExamples(StatementParser.findExamples(table), "2\n1 2", "3", "1\n5", "5");
+	}
+
+	@Test
+	public void examplesFromSeveralTablesWithDifferentLayouts() {
+		String sideBySide = "\\begin{tabular}{|l|l|l|l|}\n\\hline\nВход & Изход & Вход & Изход \\\\\n\\hline\n\\texttt{1} & \\texttt{2} & \\texttt{3} & \\texttt{4} \\\\\n\\hline\n\\texttt{5} & \\texttt{6} & & \\\\\n\\hline\n\\end{tabular}";
+		assertExamples(StatementParser.findExamples(sideBySide + "\n" + EXAMPLE_TABLE + "\n" + BUTTON_EXAMPLES),
+			"1", "2", "3", "4", "5", "6", "7 8\n4 2 3", "7\n-1",
+			BUTTON_SAMPLES[0], BUTTON_SAMPLES[1], BUTTON_SAMPLES[2], BUTTON_SAMPLES[3], BUTTON_SAMPLES[4], BUTTON_SAMPLES[5]);
+	}
+
+	@Test
+	public void sampleInputWithTheWordInputIsNotAHeaderRow() {
+		String table = "\\begin{tabular}{|l|l|}\nInput & Output \\\\\n\\texttt{input} & \\texttt{yes} \\\\\n\\texttt{no input} & \\texttt{output} \\\\\n\\end{tabular}";
+		assertExamples(StatementParser.findExamples(table), "input", "yes", "no input", "output");
 	}
 
 	@Test
