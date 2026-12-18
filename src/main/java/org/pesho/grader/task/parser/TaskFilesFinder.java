@@ -10,12 +10,14 @@ import java.util.Optional;
 
 public class TaskFilesFinder {
 	
-    public static Map<String, Object> find(String taskName, Path taskDir, List<Path> paths) {
-		Map<String, Object> map = new HashMap<>();
+    public static Map<String, Map<String, Object>> find(String taskName, Path taskDir, List<Path> paths) {
+		Map<String, Map<String, Object>> map = new HashMap<>();
+		Map<String, List<String>> childrenMap = new HashMap<>();
 		Map<String, Object> rootMap = new HashMap<>();
 		rootMap.put("name", "");
 		rootMap.put("path", "");
-		rootMap.put("children", new ArrayList<String>());
+		childrenMap.put("", new ArrayList<>());
+		rootMap.put("children", childrenMap.get(""));
 		rootMap.put("size", 0);
 		rootMap.put("modified", "");
 		rootMap.put("isFile", false);
@@ -24,7 +26,8 @@ public class TaskFilesFinder {
 		Map<String, Object> parentMap = new HashMap<>();
 		parentMap.put("name", "..");
 		parentMap.put("path", "..");
-		parentMap.put("children", new ArrayList<String>());
+		childrenMap.put("..", new ArrayList<>());
+		parentMap.put("children", childrenMap.get(".."));
 		parentMap.put("size", 0);
 		parentMap.put("modified", "");
 		parentMap.put("isFile", false);
@@ -53,11 +56,12 @@ public class TaskFilesFinder {
 				pathMap.put("size", taskDir.resolve(path).toFile().length());
 				pathMap.put("isFile", taskDir.resolve(path).toFile().isFile());
 				map.put(path.toString(), pathMap);
+				childrenMap.put(path.toString(), children);
 				
 				if (path.toString().equals(taskName+".zip") || taskDir.resolve(path).toFile().isDirectory()) {
 					children.add("..");
 				}
-				((List<String>) ((Map<String, Object>) map.get(parentPath.toString())).get("children")).add(path.toString());
+				childrenMap.get(parentPath.toString()).add(path.toString());
 			}
 		} catch (Exception e) {
 			e.printStackTrace();

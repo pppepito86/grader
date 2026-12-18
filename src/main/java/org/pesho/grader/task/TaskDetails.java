@@ -155,7 +155,7 @@ public class TaskDetails {
 			error.put("exception", e.getMessage());
 			setProps(new Properties());
 			try {
-				files = TaskFilesFinder.find(taskName, taskPath, Files.walk(taskPath).map(p -> taskPath.relativize(p)).collect(Collectors.toList()));
+				files = new HashMap<>(TaskFilesFinder.find(taskName, taskPath, Files.walk(taskPath).map(p -> taskPath.relativize(p)).collect(Collectors.toList())));
 			} catch (Exception e2) {
 				System.out.println(taskName);
 				e2.printStackTrace();
@@ -349,31 +349,32 @@ public class TaskDetails {
 		}
 		if (latexDescription != null) checkLatexDescription(latexDescription, taskPath);
 
-		this.files = TaskFilesFinder.find(taskName, taskPath, Files.walk(taskPath).map(p -> taskPath.relativize(p)).collect(Collectors.toList()));
+		Map<String, Map<String, Object>> taskFiles = TaskFilesFinder.find(taskName, taskPath, Files.walk(taskPath).map(p -> taskPath.relativize(p)).collect(Collectors.toList()));
+		this.files = new HashMap<>(taskFiles);
 		
-        if (checker != null) ((Map<String, Object>) files.get(checker)).put("type", "checker");
-        if (manager != null) ((Map<String, Object>) files.get(manager)).put("type", "manager");
-        if (graderDir != null) ((Map<String, Object>) files.get(graderDir)).put("type", "grader");
-        if (imagesDir != null) ((Map<String, Object>) files.get(imagesDir)).put("type", "images");
+        if (checker != null) taskFiles.get(checker).put("type", "checker");
+        if (manager != null) taskFiles.get(manager).put("type", "manager");
+        if (graderDir != null) taskFiles.get(graderDir).put("type", "grader");
+        if (imagesDir != null) taskFiles.get(imagesDir).put("type", "images");
 		for (Map.Entry<String,String> entry : translatedStatements.entrySet()) {
-			((Map<String, Object>) files.get(entry.getValue())).put("type", "statement_" + entry.getKey());
+			taskFiles.get(entry.getValue()).put("type", "statement_" + entry.getKey());
 		}
-		if (description != null) ((Map<String, Object>) files.get(description)).put("type", "statement");
-		if (analysis != null) ((Map<String, Object>) files.get(analysis)).put("type", "analysis");
+		if (description != null) taskFiles.get(description).put("type", "statement");
+		if (analysis != null) taskFiles.get(analysis).put("type", "analysis");
 	
         PropertiesFinder.find(paths).map(Path::toString).ifPresent(path -> 
-        	((Map<String, Object>) files.get(path)).put("type", "props")
+        	taskFiles.get(path).put("type", "props")
         );
         
         SolutionsFinder.find(paths, allowedExtensions).stream().map(Path::toString).forEach(path -> 
-        	((Map<String, Object>) files.get(path)).put("type", "solution")
+        	taskFiles.get(path).put("type", "solution")
         );
         
 //		ContestantFinder.find(paths).map(Path::toString).orElse(null);
 		
         for (TestCase testCase: testCases) {
-        	((Map<String, Object>) files.get(testCase.getInput())).put("type", "test_in");
-        	if (testCase.getOutput() != null) ((Map<String, Object>) files.get(testCase.getOutput())).put("type", "test_out");
+        	taskFiles.get(testCase.getInput()).put("type", "test_in");
+        	if (testCase.getOutput() != null) taskFiles.get(testCase.getOutput()).put("type", "test_out");
         }
         
         if (checker != null) checker = taskPath.resolve(checker).toString();

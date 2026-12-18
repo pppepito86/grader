@@ -281,7 +281,7 @@ public class SubmissionGrader {
 		if ((type.equals("submission") || (type.equals("user_tests") && testCase.getOutput() != null))) {
 			if (testCase.getOutput() == null) {
 				try {
-					outputFile = File.createTempFile("temp-"+RandomStringUtils.randomAlphabetic(8), ".sol");
+					outputFile = File.createTempFile("temp-"+RandomStringUtils.secure().nextAlphabetic(8), ".sol");
 					outputFile.deleteOnExit();
 				} catch (IOException e) {
 					e.printStackTrace();
@@ -289,7 +289,7 @@ public class SubmissionGrader {
 			}
 			else outputFile = new File(testCase.getOutput());
 		}
-		File solutionFile = new File(binaryFile.getParentFile(), "user_"+ (outputFile != null ? outputFile.getName() : "temp-"+RandomStringUtils.randomAlphabetic(8)+".sol"));
+		File solutionFile = new File(binaryFile.getParentFile(), "user_"+ (outputFile != null ? outputFile.getName() : "temp-"+RandomStringUtils.secure().nextAlphabetic(8)+".sol"));
 		Double tl = taskDetails.getTime();
 		TestStep testStep = TestStepFactory.getInstance(binaryFile, managerFile, piperFile, inputFile, solutionFile, isOfficial, tl, taskDetails.getMemory(), taskDetails.getProcesses(), taskDetails.getOpenFiles(), taskDetails.getIoTime());
 		testStep.execute();
